@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dominó">
+<title>Dominó</title>
+<style>
+:root{--bg:#0f3d2b;--felt:#14563b;--txt:#f4f1e8;--tile:#f4f0c4;--pip:#0a0a0a;--acc:#f2b632;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#app{max-width:520px;margin:0 auto;padding:10px;min-height:100vh}
+.screen{display:none;flex-direction:column;gap:8px}
+.screen.on{display:flex}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:14px;gap:8px}
+.score b{color:var(--acc)}
+.seat{background:rgba(0,0,0,.25);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;justify-content:space-between;align-items:center;border:2px solid transparent}
+.seat.on{border-color:var(--acc)}
+.mid{display:flex;gap:8px}
+.seat{position:relative}
+.jn{display:block;font-size:11px;font-weight:700;color:#f2b632;opacity:.9;margin-top:1px;text-align:center}
+#seat2 .jn,#seat0 .jn{text-align:left}
+.bubble{position:absolute;z-index:20;left:50%;transform:translateX(-50%);background:#fff;color:#111;font-weight:700;font-size:15px;padding:6px 12px;border-radius:14px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.5);animation:bpop .25s ease-out;pointer-events:none}
+.bubble.up{bottom:calc(100% + 6px)}.bubble.dn{top:calc(100% + 6px)}
+.bubble.big{font-size:30px;padding:2px 12px}
+@keyframes bpop{from{transform:translateX(-50%) scale(.3);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+#rxGrid{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#rxGrid button{font-size:15px;padding:7px 10px}
+.mid .seat{flex:1;flex-direction:column;gap:4px}
+.backs{display:flex;gap:2px;flex-wrap:wrap;justify-content:center}
+.back{width:10px;height:20px;background:#d9d2b8;border-radius:2px}
+#board{background:var(--felt);border-radius:12px;padding:10px;min-height:150px;display:block;position:relative;overflow:hidden}
+.tile{background:linear-gradient(160deg,#f8f5d2,#eeeaba);border-radius:4px;display:flex;border:1px solid #cfca94;flex:none;box-shadow:0 1px 1px rgba(0,0,0,.35)}
+.tile.h{flex-direction:row;width:56px;height:28px}
+.tile.v{flex-direction:column;width:28px;height:56px}
+.half{width:28px;height:28px;padding:3px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr)}
+.tile.h .half:first-child{border-right:2px solid #111}
+.tile.v .half:first-child{border-bottom:2px solid #111}
+.cell{display:flex;align-items:center;justify-content:center}
+.cell.p::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--pip)}
+#hand{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:6px 0}
+#hand .tile{cursor:pointer;opacity:.45}
+#hand .tile.ok{opacity:1;outline:2px solid var(--acc);transform:translateY(-4px)}
+#msg{text-align:center;font-size:14px;min-height:20px}
+.btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{background:var(--acc);color:#222;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+button.alt{background:rgba(255,255,255,.14);color:var(--txt)}
+button.sm{padding:6px 10px;font-size:13px}
+.hide{display:none!important}
+.o0{box-shadow:inset 0 0 0 3px #4fc3f7}.o1{box-shadow:inset 0 0 0 3px #ef6c6c}.o2{box-shadow:inset 0 0 0 3px #81c784}.o3{box-shadow:inset 0 0 0 3px #ba68c8}
+.tile.dbl{box-shadow:inset 0 0 0 2px var(--acc)}
+.tile.dbl.o0{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 0 5px #4fc3f7}
+.tile.dbl.o1{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 0 5px #ef6c6c}
+.tile.dbl.o2{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 0 5px #81c784}
+.tile.dbl.o3{box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 0 5px #ba68c8}
+.snake .tile{position:absolute}
+#legend{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;font-size:12px}
+#legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+@keyframes revin{0%{transform:scale(.2) rotate(-200deg);opacity:0}70%{transform:scale(1.1) rotate(8deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+@keyframes revspin{to{transform:rotate(360deg)}}
+.revcard{align-self:center;width:150px;padding:14px 8px;border-radius:14px;text-align:center;color:#fff;background:linear-gradient(145deg,#d32f2f,#7f1010);border:4px solid #fff;box-shadow:0 0 18px rgba(255,80,80,.7);animation:revin .8s ease-out}
+.revcard .rc1{font-size:46px;line-height:1;animation:revspin 2s linear infinite}
+.revcard .rc2{font-weight:900;font-size:22px;letter-spacing:2px;margin-top:4px}
+.revcard .rc3{font-size:11px;opacity:.9;margin-top:4px}
+#reveal{background:rgba(0,0,0,.25);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.rrow{display:flex;align-items:center;gap:8px;font-size:13px}
+.rrow .nm{width:78px;flex:none}
+.rrow .tl{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.rrow .tl .tile{transform:none;margin:0}
+.rrow .pt{flex:none;color:var(--acc);font-weight:600}
+h1{margin:14px 0 0;font-size:28px}
+.sub{margin:0;font-size:13px;opacity:.8;line-height:1.45}
+.st{font-size:13px;opacity:.85;line-height:1.5}
+input,textarea,select{width:100%;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.2);color:var(--txt);border-radius:8px;padding:10px;font-size:15px;font-family:inherit}
+textarea{min-height:76px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;word-break:break-all}
+.panel{background:rgba(0,0,0,.25);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.slhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.row{display:flex;gap:8px}
+.row>button{flex:1}
+input[type=checkbox]{width:22px;height:22px;padding:0;flex:none;accent-color:var(--acc)}
+select{width:auto;flex:1}
+summary{cursor:pointer;font-size:14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:rgba(0,0,0,.85);padding:10px 14px;border-radius:10px;font-size:13px;max-width:90%;z-index:9;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section id="menu" class="screen on">
+    <h1>Dominó</h1>
+    <p class="sub">4 jogadores, em duplas (você + o parceiro da frente). Jogue contra bots ou chame amigos pelo celular.</p>
+    <input id="nm" maxlength="14" placeholder="Seu nome" autocomplete="off">
+    <button id="bSolo">Jogar contra bots</button>
+    <button id="bHost" class="alt">Criar sala (convidar amigos)</button>
+    <button id="bJoin" class="alt">Entrar numa sala</button>
+    <button id="bHist" class="alt">Histórico de partidas</button>
+    <details class="panel">
+      <summary>Regras da casa</summary>
+      <div class="st">
+        • Uma rodada termina quando uma dupla chega a 2 pontos.<br>
+        • Batida na ponta = 1 ponto.<br>
+        • Batida com a última peça servindo nas duas pontas (lá e ló) = 2 pontos.<br>
+        • Batida com a última peça sendo galão (carroça) = 2 pontos.<br>
+        • Jogo fechado: a dupla que fechou escolhe mandar a peça que fechou para a outra ponta (cima ou baixo, se ela encaixar lá; só uma vez por partida) e a partida segue até alguém ficar sem peças, ou ir pela contagem. Na contagem, a dupla com menos pontos na mão ganha 1 ponto.<br>
+        • Empate na contagem: a próxima partida vale 3 pontos.<br>
+        • Quando uma rodada acaba, a dupla que perdeu sai e entra uma nova.
+      </div>
+    </details>
+  </section>
+
+  <section id="lobby" class="screen">
+    <div class="top"><b id="lobbyTitle">Sua sala</b><button class="sm alt" id="lobbyBack" data-back>Voltar</button></div>
+    <p class="sub" id="lobbySub">Você é o anfitrião. Convide até 3 amigos. As vagas sem convite ficam com bots.</p>
+    <div id="slots"></div>
+    <div class="panel" style="margin-bottom:8px">
+      <label class="slhead" style="cursor:pointer"><span>😈 Modo apelão (só pra você)</span><input type="checkbox" id="cheatOn"></label>
+      <div class="row hide" id="cheatRow">
+        <span class="st" style="align-self:center">Número:</span>
+        <select id="cheatNum"><option value="r">Aleatório a cada partida</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+      </div>
+      <label class="slhead" style="cursor:pointer;margin-top:6px"><span>👀 Ver as peças de todos (só pra você)</span><input type="checkbox" id="peekOn"></label>
+      <span class="st hide" id="cheatHint">Você recebe as 7 peças do número escolhido, carroça incluída. Os outros jogadores não veem essa opção.</span>
+    </div>
+    <button id="bStart">Começar o jogo</button>
+  </section>
+
+  <section id="join" class="screen">
+    <div class="top"><b>Entrar numa sala</b><button class="sm alt" data-back>Voltar</button></div>
+    <div class="panel">
+      <span class="st">1. Cole o código de convite que o anfitrião mandou</span>
+      <textarea id="offerIn" placeholder="D1...."></textarea>
+      <button id="bGen">Gerar minha resposta</button>
+    </div>
+    <div class="panel hide" id="ansBox">
+      <span class="st">2. Mande este código de volta pro anfitrião</span>
+      <textarea id="ansOut" readonly></textarea>
+      <div class="row"><button id="aCopy" class="sm">Copiar</button><button id="aShare" class="sm alt">Compartilhar</button></div>
+    </div>
+    <div id="jst" class="st"></div>
+  </section>
+
+  <section id="hist" class="screen">
+    <div class="top"><b>Histórico de partidas</b><button class="sm alt" id="histBack">Voltar</button></div>
+    <div class="row"><button class="sm" id="hCopy">Copiar</button><button class="sm alt" id="hShare">Compartilhar</button><button class="sm alt" id="hClear">Apagar tudo</button></div>
+    <p class="sub">Fica salvo neste navegador, neste endereço. Use sempre o mesmo link e exporte de vez em quando.</p>
+    <textarea id="hText" readonly style="position:absolute;left:-9999px;top:0;height:1px;width:1px"></textarea>
+    <div id="hList"></div>
+  </section>
+
+  <section id="game" class="screen">
+    <div class="top"><button class="sm alt" id="bLeave">Sair</button><span style="display:flex;align-items:center;gap:6px"><b id="ttl">Partida 1</b><button class="sm alt hide" id="peekBtn" title="Espiar as peças de todos (só você)" style="padding:4px 8px">👀</button></span><span class="score">Nós <b id="s0">0</b> × <b id="s1">0</b> Eles</span></div>
+    <div class="seat" id="seat2"><span id="l2">Parceiro</span><div class="backs" id="b2"></div></div>
+    <div class="mid">
+      <div class="seat" id="seat3"><span id="l3">Bot Esq.</span><div class="backs" id="b3"></div></div>
+      <div class="seat" id="seat1"><span id="l1">Bot Dir.</span><div class="backs" id="b1"></div></div>
+    </div>
+    <div id="board"></div>
+    <div id="legend"></div>
+    <div style="text-align:center;margin:2px 0"><button class="sm alt" id="rxBtn">💬 Reagir</button></div>
+    <div class="panel hide" id="rxPanel"><div id="rxGrid"></div></div>
+    <div class="st hide" id="flag" style="text-align:center"></div>
+    <div id="msg"></div>
+    <div class="panel hide" id="choose">
+      <span class="st" id="chooseTxt">Jogo fechado! Sua dupla escolhe como seguir:</span>
+      <div class="row"><button class="sm" id="cUp">Mandar a peça pra cima (esquerda)</button><button class="sm" id="cDown">Mandar a peça pra baixo (direita)</button></div>
+      <button class="sm alt" id="cCount">Ir pela contagem de pontos</button>
+    </div>
+    <div id="reveal" class="hide"></div>
+    <div class="btns hide" id="sides"><button id="bl">◀ Esquerda (cima)</button><button id="br">Direita (baixo) ▶</button></div>
+    <div class="btns hide" id="next">
+      <button id="nb">Próxima partida</button>
+      <button id="nb2" class="alt hide">Revanche (mesmos jogadores)</button>
+      <button id="bHist2" class="alt hide">Histórico</button>
+    </div>
+    <div class="st hide" id="wait" style="text-align:center">Aguardando o anfitrião continuar…</div>
+    <div class="seat" id="seat0"><span id="l0">Você</span></div>
+    <div id="hand"></div>
+  </section>
+
+</div>
+<div id="toast" class="hide"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const PIPS={0:[],1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const COLORS=['#4fc3f7','#ef6c6c','#81c784','#ba68c8'];
+const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+const TARGET=2;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+/* ============ utilidades de interface ============ */
+function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),4500)}
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+function myName(){return ($('nm').value||'').trim().slice(0,14)}
+try{const n=localStorage.getItem('dom_nm');if(n)$('nm').value=n}catch(e){}
+$('nm').addEventListener('input',()=>{try{localStorage.setItem('dom_nm',$('nm').value)}catch(e){}});
+
+async function copyText(txt,ta){
+  try{await navigator.clipboard.writeText(txt);toast('Copiado!');return}catch(e){}
+  try{ta.focus();ta.select();ta.setSelectionRange(0,999999);if(document.execCommand('copy')){toast('Copiado!');return}}catch(e){}
+  toast('Segure no texto e copie manualmente');
+}
+async function shareText(txt,ta){
+  if(navigator.share){try{await navigator.share({text:txt});return}catch(e){if(e&&e.name==='AbortError')return}}
+  copyText(txt,ta);
+}
+
+/* ============ códigos de convite (offer/answer WebRTC compactados) ============ */
+function b64(u8){let s='';u8.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unb64(str){str=str.replace(/-/g,'+').replace(/_/g,'/');while(str.length%4)str+='=';const bin=atob(str),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+async function pack(obj){
+  const bytes=new TextEncoder().encode(JSON.stringify(obj));
+  if(typeof CompressionStream!=='undefined'){
+    const cs=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return 'D1.'+b64(new Uint8Array(await new Response(cs).arrayBuffer()));
+  }
+  return 'D0.'+b64(bytes);
+}
+async function unpack(code){
+  code=String(code||'').replace(/\s+/g,'');
+  const tag=code.slice(0,3);let bytes;
+  try{bytes=unb64(code.slice(3))}catch(e){throw new Error('código inválido')}
+  if(tag==='D1.'){
+    if(typeof DecompressionStream==='undefined') throw new Error('este navegador não abre esse código');
+    const ds=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    bytes=new Uint8Array(await new Response(ds).arrayBuffer());
+  }else if(tag!=='D0.') throw new Error('código inválido');
+  try{return JSON.parse(new TextDecoder().decode(bytes))}catch(e){throw new Error('código inválido')}
+}
+function iceDone(pc){return new Promise(res=>{
+  if(pc.iceGatheringState==='complete') return res();
+  const t=setTimeout(res,4000);
+  pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res()}});
+})}
+
+/* ============ regras puras (usadas pelo anfitrião e pelas telas) ============ */
+function endsOf(chain){return chain.length?[chain[0][0],chain[chain.length-1][1]]:null}
+// free = {L,R}: ponta aberta pelo "jogo fechado" aceita qualquer peça
+function sidesT(t,chain,free){
+  if(!chain.length) return ['R'];
+  const [l,r]=endsOf(chain),s=[];
+  if((free&&free.L)||t[0]===l||t[1]===l) s.push('L');
+  if((free&&free.R)||t[0]===r||t[1]===r) s.push('R');
+  return s;
+}
+function canPlayT(t,chain,first,free){
+  if(!chain.length) return first?(t[0]===6&&t[1]===6):true;
+  return sidesT(t,chain,free).length>0;
+}
+function orientFor(side,t,C){
+  if(side==='L'){const l=C[0][0];if(t[1]===l) return [t[0],t[1]];if(t[0]===l) return [t[1],t[0]];return [t[0],t[1]]}
+  const r=C[C.length-1][1];if(t[0]===r) return [t[0],t[1]];if(t[1]===r) return [t[1],t[0]];return [t[0],t[1]];
+}
+const sum=h=>h.reduce((s,t)=>s+t[0]+t[1],0);
+
+/* ============ histórico das rodadas (salvo no navegador) ============ */
+const HKEY='dom_hist_v1';
+let memHist=[];
+const KIND={bateu:'batida na ponta',laelo:'batida de lá e ló',galao:'batida de galão',reverse:'REVERSE — galão 1×1',contagem:'jogo fechado (contagem)',empate:'empate na contagem'};
+function histLoad(){try{const a=JSON.parse(localStorage.getItem(HKEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return memHist}}
+function histSave(a){memHist=a;try{localStorage.setItem(HKEY,JSON.stringify(a));return true}catch(e){return false}}
+function updateHistBtn(){$('bHist').textContent='Histórico de partidas ('+histLoad().length+')'}
+function fmtDate(iso){try{return new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return iso}}
+function teamName(t){return t.join(' + ')}
+function histText(){
+  const arr=histLoad().slice().reverse();
+  if(!arr.length) return 'Histórico de dominó: nenhuma rodada registrada ainda.';
+  return 'Histórico de dominó\n\n'+arr.map(e=>{
+    const head=fmtDate(e.date)+'\n'+teamName(e.teams[0])+'  '+e.pts[0]+' × '+e.pts[1]+'  '+teamName(e.teams[1])+'\nVenceu: '+teamName(e.teams[e.winner]);
+    const lines=e.partidas.map(p=>'  Partida '+p.n+': '+(p.team<0?'ninguém':teamName(e.teams[p.team]))+' — '+(KIND[p.kind]||p.kind)+(p.value?' ('+p.value+(p.value===1?' ponto':' pontos')+')':''));
+    return head+'\n'+lines.join('\n');
+  }).join('\n\n');
+}
+function renderHist(){
+  const arr=histLoad().slice().reverse(),el=$('hList');
+  if(!arr.length){el.innerHTML='<div class="panel"><span class="st">Nenhuma rodada registrada ainda. Quando uma dupla chegar a 2 pontos, a rodada aparece aqui.</span></div>';return}
+  el.innerHTML=arr.map(e=>{
+    const ps=e.partidas.map(p=>'<div class="st">• Partida '+p.n+': '+(p.team<0?'ninguém':esc(teamName(e.teams[p.team])))+' — '+esc(KIND[p.kind]||p.kind)+(p.value?' ('+p.value+(p.value===1?' ponto':' pontos')+')':'')+'</div>').join('');
+    return '<div class="panel" style="margin-bottom:8px"><div class="slhead"><span class="st">'+esc(fmtDate(e.date))+'</span><span class="st">'+e.partidas.length+' partida'+(e.partidas.length===1?'':'s')+'</span></div>'+
+      '<div>'+esc(teamName(e.teams[0]))+' <b style="color:var(--acc)">'+e.pts[0]+'</b> × <b style="color:var(--acc)">'+e.pts[1]+'</b> '+esc(teamName(e.teams[1]))+'</div>'+
+      '<div class="st">🏆 '+esc(teamName(e.teams[e.winner]))+'</div>'+ps+'</div>';
+  }).join('');
+}
+let histFrom='menu';
+function openHist(from){histFrom=from;renderHist();showScreen('hist')}
+$('bHist').onclick=()=>openHist('menu');
+$('bHist2').onclick=()=>openHist('game');
+$('histBack').onclick=()=>showScreen(histFrom);
+$('hCopy').onclick=()=>{const t=$('hText');t.value=histText();copyText(t.value,t)};
+$('hShare').onclick=()=>{const t=$('hText');t.value=histText();shareText(t.value,t)};
+let clearArm=false;
+$('hClear').onclick=()=>{
+  if(!clearArm){clearArm=true;$('hClear').textContent='Confirmar?';setTimeout(()=>{clearArm=false;$('hClear').textContent='Apagar tudo'},3000);return}
+  clearArm=false;$('hClear').textContent='Apagar tudo';histSave([]);renderHist();updateHistBtn();toast('Histórico apagado');
+};
+updateHistBtn();
+
+/* ============ ANFITRIÃO: estado do jogo, regras, bots e conexões ============ */
+let G=null;                       // estado do jogo (só existe no anfitrião)
+const slots=[null,{state:'bot'},{state:'bot'},{state:'bot'}];   // vagas 1..3: bot | gen | inv | conn
+const isHuman=s=>s===0||(slots[s]&&slots[s].state==='conn');
+
+function namesArr(){return [G.hostName,slots[1].name||'Amigo',slots[2].name||'Amigo',slots[3].name||'Amigo']}
+function viewFor(s){
+  return {me:s,host:s===0,hum:[0,1,2,3].map(isHuman),names:namesArr(),
+    chain:G.chain,startIdx:G.startIdx,turn:G.turn,first:G.first,over:G.over,free:G.free,
+    counts:G.hands.map(h=>h.length),hand:G.hands[s],pts:G.pts,partida:G.partida,tie:G.tie,
+    note:G.note,res:G.res,all:G.over?G.hands:null,
+    peek:(s===0&&$('peekOn').checked)?G.hands:null,
+    choose:G.choose?{team:G.choose.team,mine:G.choose.team===s%2,opts:G.choose.opts}:null,
+    roundOver:G.roundOver,winnerTeam:G.winnerTeam,lobby:G.lobbyMode};
+}
+function broadcast(){
+  if(!G) return;
+  renderView(viewFor(0));
+  for(let s=1;s<=3;s++){
+    const S=slots[s];
+    if(S.state==='conn'&&S.dc&&S.dc.readyState==='open'){
+      try{S.dc.send(JSON.stringify({t:'view',v:viewFor(s)}))}catch(e){}
+    }
+  }
+}
+function cheatSetting(){return $('cheatOn').checked?$('cheatNum').value:null}
+function startGame(){
+  G={hands:[],chain:[],startIdx:0,turn:0,passes:0,over:false,first:true,free:{L:false,R:false},
+    pts:[0,0],partida:1,tie:false,log:[],roundOver:false,winnerTeam:-1,lobbyMode:false,choose:null,lastPlayer:-1,
+    passedOn:[],nextStarter:0,note:-1,res:null,stepId:0,hostName:myName()||'Anfitrião',cheat:cheatSetting()};
+  showScreen('game');
+  gNewPartida();
+}
+function startNewRodada(){
+  G.hostName=myName()||G.hostName;G.cheat=cheatSetting();
+  resetRodada();
+  showScreen('game');
+  gNewPartida();
+}
+function resetRodada(){G.pts=[0,0];G.partida=1;G.tie=false;G.log=[];G.roundOver=false;G.winnerTeam=-1;G.lobbyMode=false}
+function gNewPartida(){
+  const d=[];for(let i=0;i<=6;i++)for(let j=i;j<=6;j++)d.push([i,j]);
+  for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+  if(G.cheat!==null){
+    // modo apelão: anfitrião recebe as 7 peças do número escolhido (incluindo a carroça dele)
+    const n=G.cheat==='r'?Math.floor(Math.random()*7):+G.cheat;
+    const mine=d.filter(t=>t[0]===n||t[1]===n);
+    mine.sort((a,b)=>(b[0]+b[1])-(a[0]+a[1]));
+    const rest=d.filter(t=>!mine.includes(t));
+    G.hands=[mine,rest.slice(0,7),rest.slice(7,14),rest.slice(14,21)];
+  }else G.hands=[0,1,2,3].map(k=>d.slice(k*7,k*7+7));
+  G.lastMove=null;G.moved=false;G.chain=[];G.startIdx=0;G.passes=0;G.over=false;G.res=null;G.note=-1;G.choose=null;G.lastPlayer=-1;
+  G.free={L:false,R:false};
+  G.passedOn=[0,1,2,3].map(()=>new Set());
+  G.turn=G.first?G.hands.findIndex(h=>h.some(t=>t[0]===6&&t[1]===6)):G.nextStarter;
+  gStep();
+}
+function gNext(){G.partida++;gNewPartida()}
+function gPlace(p,tile,side){
+  const H=G.hands[p],C=G.chain;
+  const idx=H.findIndex(x=>x[0]===tile[0]&&x[1]===tile[1]);if(idx<0) return;
+  const t=H.splice(idx,1)[0];
+  let kind='bateu';
+  if(C.length){
+    const [l,r]=endsOf(C);
+    const both=(t[0]===l||t[1]===l)&&(t[0]===r||t[1]===r);
+    if(t[0]===1&&t[1]===1) kind='reverse'; else if(t[0]===t[1]) kind='galao'; else if(both) kind='laelo';
+  }
+  if(!C.length){C.push([t[0],t[1],p]);G.startIdx=0}
+  else if(side==='L'){const o=orientFor('L',t,C);C.unshift([o[0],o[1],p]);G.startIdx++;G.free.L=false}
+  else{const o=orientFor('R',t,C);C.push([o[0],o[1],p]);G.free.R=false}
+  G.passes=0;G.first=false;G.note=-1;G.lastPlayer=p;G.lastMove={seat:p,side:C.length===1?'R':side,tile:[t[0],t[1]]};
+  if(!H.length){
+    const tie3=G.tie;
+    return gEndPartida({kind,winner:p,team:p%2,value:(tie3||kind==='reverse')?3:(kind==='bateu'?1:2),tie3});
+  }
+  G.turn=(p+1)%4;gStep();
+}
+function gPass(p){
+  botReact(p,[2,5,8],.12);
+  G.passes++;G.note=p;
+  const e=endsOf(G.chain);if(e){G.passedOn[p].add(e[0]);G.passedOn[p].add(e[1])}
+  if(G.passes>=4) return gBlocked();
+  G.turn=(p+1)%4;
+  broadcast();
+  const id=++G.stepId;
+  setTimeout(()=>{if(G.stepId!==id) return;G.note=-1;gStep()},700);
+}
+/* jogo fechado: a dupla que jogou a última peça escolhe abrir em cima/baixo ou ir pela contagem */
+// peça que fechou pode mudar de ponta (uma vez por partida) se encaixar na outra ponta
+function moveOpts(){
+  const m=G.lastMove;if(!m||G.moved||G.chain.length<3) return [];
+  const C=m.side==='R'?G.chain.slice(0,-1):G.chain.slice(1);
+  const F=m.side==='R'?'L':'R';
+  return sidesT(m.tile,C,null).includes(F)?[F==='L'?'openL':'openR']:[];
+}
+function gBlocked(){
+  G.note=-1;
+  const opts=moveOpts();
+  if(!opts.length) return gCount();
+  G.choose={team:G.lastPlayer%2,opts};
+  const team=G.choose.team;
+  broadcast();
+  if(![0,1,2,3].some(s=>s%2===team&&isHuman(s))){
+    const id=++G.stepId;
+    setTimeout(()=>{if(G.stepId!==id||!G.choose) return;botChoose(team)},1500);
+  }
+}
+function teamSums(){const s=G.hands.map(sum);return [s[0]+s[2],s[1]+s[3]]}
+function botChoose(team){
+  const ts=teamSums();
+  const o=G.choose?G.choose.opts:[];
+  if(!o.length||ts[team]<ts[1-team]) return doChoose('count');
+  doChoose(o[0]);
+}
+function doChoose(c){
+  if(!G.choose) return;
+  G.choose=null;G.stepId++;
+  if(c==='count') return gCount();
+  if(!moveOpts().includes(c)) return gCount();
+  const m=G.lastMove,t=m.tile;
+  if(m.side==='R') G.chain.pop(); else {G.chain.shift();G.startIdx--}
+  const F=c==='openL'?'L':'R',o=orientFor(F,t,G.chain);
+  if(F==='L'){G.chain.unshift([o[0],o[1],m.seat]);G.startIdx++}else G.chain.push([o[0],o[1],m.seat]);
+  G.moved=true;G.lastMove={seat:m.seat,side:F,tile:t};
+  G.passes=0;G.note=-1;G.turn=(G.lastPlayer+1)%4;
+  gStep();
+}
+function onChoose(seat,c){
+  if(!G||!G.choose||seat%2!==G.choose.team||!isHuman(seat)) return;
+  if(c!=='count'&&!(G.choose.opts||[]).includes(c)) return;
+  doChoose(c);
+}
+function gCount(){
+  const sums=G.hands.map(sum),ts=[sums[0]+sums[2],sums[1]+sums[3]],tie3=G.tie;
+  if(ts[0]===ts[1]) return gEndPartida({kind:'empate',winner:-1,team:-1,value:0,tie3});
+  const team=ts[0]<ts[1]?0:1,a=team,b=team+2;
+  gEndPartida({kind:'contagem',winner:sums[a]<=sums[b]?a:b,team,value:tie3?3:1,tie3});
+}
+function gEndPartida(res){
+  if(res.winner!==undefined) botReact(res.winner,[4,1,7,10,11],.5); else botReact(res.team+2,[4,11],.3);
+  G.over=true;
+  const sums=G.hands.map(sum);
+  res.sums=sums;res.tsums=[sums[0]+sums[2],sums[1]+sums[3]];
+  G.res=res;
+  if(res.team>=0) G.pts[res.team]+=res.value;
+  G.tie=res.kind==='empate';
+  G.nextStarter=res.winner>=0?res.winner:Math.max(G.lastPlayer,0);
+  G.log.push({n:G.partida,team:res.team,value:res.value,kind:res.kind,tie3:!!res.tie3});
+  if(res.team>=0&&G.pts[res.team]>=TARGET){G.roundOver=true;G.winnerTeam=res.team;saveRodada()}
+  broadcast();
+}
+function saveRodada(){
+  const n=namesArr().map((x,i)=>isHuman(i)?x:'Bot');
+  const e={id:Date.now(),date:new Date().toISOString(),teams:[[n[0],n[2]],[n[1],n[3]]],pts:G.pts.slice(),winner:G.winnerTeam,partidas:G.log.map(x=>Object.assign({},x))};
+  const arr=histLoad();arr.push(e);
+  if(!histSave(arr)) toast('Não consegui salvar o histórico neste navegador');
+  updateHistBtn();
+}
+function gStep(){
+  broadcast();
+  if(G.over||G.choose) return;
+  const id=++G.stepId,t=G.turn;
+  const pl=G.hands[t].filter(x=>canPlayT(x,G.chain,G.first,G.free));
+  if(!isHuman(t)){
+    setTimeout(()=>{
+      if(G.stepId!==id) return;
+      if(!pl.length) return gPass(t);
+      const [tile,s]=bestMove(t);gPlace(t,tile,s);
+    },800);
+  }else if(!pl.length){
+    setTimeout(()=>{if(G.stepId===id) gPass(t)},900);
+  }
+}
+function onMove(seat,tile,side){
+  if(!G||G.over||G.choose||G.lobbyMode||G.turn!==seat||!Array.isArray(tile)) return;
+  const t=G.hands[seat].find(x=>x[0]===tile[0]&&x[1]===tile[1]);if(!t) return;
+  if(!canPlayT(t,G.chain,G.first,G.free)) return;
+  if(!sidesT(t,G.chain,G.free).includes(side)) return;
+  G.stepId++;
+  gPlace(seat,t,side);
+}
+function bestMove(p){
+  const h=G.hands[p],mate=(p+2)%4,opps=[(p+1)%4,(p+3)%4];
+  let best=null,bs=-1e9;
+  h.filter(t=>canPlayT(t,G.chain,G.first,G.free)).forEach(t=>sidesT(t,G.chain,G.free).forEach(s=>{
+    let l,r;
+    if(!G.chain.length){l=t[0];r=t[1]}
+    else{
+      [l,r]=endsOf(G.chain);
+      const o=orientFor(s,t,G.chain);
+      if(s==='L') l=o[0]; else r=o[1];
+    }
+    const rest=h.filter(x=>x!==t);
+    const has=n=>rest.filter(x=>x[0]===n||x[1]===n).length;
+    const unseen=n=>7-G.chain.filter(x=>x[0]===n||x[1]===n).length-(t[0]===n||t[1]===n?1:0)-has(n);
+    let sc=t[0]+t[1]+(t[0]===t[1]?3:0);
+    if(!rest.length) sc+=1000;
+    sc+=2*(has(l)+has(r));
+    [l,r].forEach(n=>{
+      opps.forEach(o=>{if(G.passedOn[o].has(n)) sc+=6});
+      if(G.passedOn[mate].has(n)) sc-=6;
+      sc+=(3-unseen(n))*0.5;
+    });
+    sc+=Math.random()*0.5;
+    if(sc>bs){bs=sc;best=[t,s]}
+  }));
+  return best;
+}
+/* troca do time que perdeu: os vencedores ficam, o anfitrião convida os novos */
+function gSwapLosers(){
+  const lose=1-G.winnerTeam;
+  for(let s=1;s<=3;s++){
+    if(s%2===lose&&slots[s].state==='conn'){
+      try{slots[s].dc.send(JSON.stringify({t:'out'}))}catch(e){}
+      closeSlot(s);
+    }
+  }
+  G.lobbyMode=true;
+  buildLobby();
+  $('lobbyBack').classList.add('hide');
+  $('lobbyTitle').textContent='Montar o próximo time';
+  $('lobbySub').textContent='Os vencedores continuam na sala. Convide quem entra no lugar do time que saiu. Vagas sem convite ficam com bots.'+(lose===0?' (Você é o anfitrião e fica, mas seu parceiro sai.)':'');
+  $('bStart').textContent='Começar nova rodada';
+  showScreen('lobby');
+  broadcast();
+}
+
+/* ---- vagas / convites (anfitrião) ---- */
+const SLOT_TITLE=['','Adversário da direita','Parceiro (joga com você)','Adversário da esquerda'];
+function closeSlot(s){
+  const o=slots[s];slots[s]={state:'bot'};
+  try{o.dc&&o.dc.close()}catch(e){}
+  try{o.pc&&o.pc.close()}catch(e){}
+}
+function renderSlot(s){
+  const el=$('slot'+s);if(!el) return;
+  const S=slots[s],head='<div class="slhead"><span>'+SLOT_TITLE[s]+'</span>';
+  let h;
+  if(S.state==='bot') h=head+'<span class="st">🤖 Bot</span><button class="sm" data-act="inv" data-s="'+s+'">Convidar</button></div>';
+  else if(S.state==='gen') h=head+'<span class="st">Gerando convite…</span></div>';
+  else if(S.state==='conn') h=head+'<span class="st">✅ '+esc(S.name||'Amigo')+'</span><button class="sm alt" data-act="rem" data-s="'+s+'">Remover</button></div>';
+  else h=head+'<span class="st">⏳ Aguardando</span></div>'+
+    '<span class="st">1. Mande este código ao amigo</span>'+
+    '<textarea id="code'+s+'" readonly>'+esc(S.code)+'</textarea>'+
+    '<div class="row"><button class="sm" data-act="copy" data-s="'+s+'">Copiar</button><button class="sm alt" data-act="share" data-s="'+s+'">Compartilhar</button></div>'+
+    '<span class="st">2. Cole aqui a resposta dele</span>'+
+    '<textarea id="ans'+s+'" placeholder="D1...."></textarea>'+
+    '<div class="row"><button class="sm" data-act="conn" data-s="'+s+'">Conectar</button><button class="sm alt" data-act="cancel" data-s="'+s+'">Cancelar</button></div>'+
+    '<div class="st" id="st'+s+'"></div>';
+  el.innerHTML=h;
+}
+function buildLobby(){
+  $('slots').innerHTML=[2,1,3].map(s=>'<div class="panel" id="slot'+s+'" style="margin-bottom:8px"></div>').join('');
+  [1,2,3].forEach(renderSlot);
+}
+async function invite(s){
+  closeSlot(s);slots[s]={state:'gen'};renderSlot(s);
+  try{
+    const pc=new RTCPeerConnection(RTC_CFG),dc=pc.createDataChannel('dom');
+    const S=slots[s]={state:'gen',pc,dc,name:'Amigo'};
+    wireHost(s,pc,dc);
+    await pc.setLocalDescription(await pc.createOffer());
+    await iceDone(pc);
+    if(slots[s]!==S) return;
+    S.code=await pack({k:'offer',s,sdp:pc.localDescription.sdp});
+    S.state='inv';renderSlot(s);
+  }catch(e){
+    closeSlot(s);renderSlot(s);toast('Não consegui gerar o convite: '+e.message);
+  }
+}
+function wireHost(s,pc,dc){
+  dc.onopen=()=>{
+    if(slots[s].dc!==dc) return;
+    slots[s].state='conn';renderSlot(s);
+    if(G) broadcast();
+  };
+  dc.onmessage=e=>{
+    let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(slots[s].dc!==dc||!m) return;
+    if(m.t==='hello'){slots[s].name=String(m.name||'Amigo').slice(0,14);renderSlot(s);if(G) broadcast()}
+    else if(m.t==='move') onMove(s,m.tile,m.side);
+    else if(m.t==='choose') onChoose(s,m.c);
+    else if(m.t==='react') doReact(s,m.id);
+    else if(m.t==='bye') lost();
+  };
+  const lost=()=>{
+    if(slots[s].dc!==dc) return;
+    const wasConn=slots[s].state==='conn';
+    closeSlot(s);renderSlot(s);
+    if(G&&!G.lobbyMode){
+      if(wasConn) toast('Um jogador saiu — um bot assumiu a vaga');
+      if(G.choose&&G.choose.team===s%2&&![0,1,2,3].some(q=>q%2===s%2&&isHuman(q))){
+        const team=s%2,id=++G.stepId;
+        broadcast();
+        setTimeout(()=>{if(G.stepId===id&&G.choose) botChoose(team)},1500);
+      }else if(!G.over&&!G.choose&&G.turn===s) gStep();
+      else broadcast();
+    }else if(G) broadcast();
+  };
+  dc.onclose=lost;
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'||pc.connectionState==='closed') lost()};
+}
+async function connectAnswer(s){
+  const S=slots[s],st=$('st'+s);
+  try{
+    const o=await unpack($('ans'+s).value);
+    if(o.k!=='answer'||o.s!==s) throw new Error('esse código não é a resposta deste convite');
+    await S.pc.setRemoteDescription({type:'answer',sdp:o.sdp});
+    st.textContent='Conectando…';
+    setTimeout(()=>{if(slots[s]===S&&S.state==='inv'){const e=$('st'+s);if(e) e.textContent='Não conectou. Vocês estão na mesma rede? Cancele e gere um novo convite.'}},25000);
+  }catch(e){st.textContent='Erro: '+e.message}
+}
+$('slots').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b) return;
+  const s=+b.dataset.s,a=b.dataset.act;
+  if(a==='inv') invite(s);
+  else if(a==='copy') copyText(slots[s].code,$('code'+s));
+  else if(a==='share') shareText(slots[s].code,$('code'+s));
+  else if(a==='conn') connectAnswer(s);
+  else if(a==='cancel'||a==='rem'){closeSlot(s);renderSlot(s)}
+});
+
+/* ============ CONVIDADO: entra com o código e recebe as telas do anfitrião ============ */
+let gPC=null,gDC=null,lostConn=false;
+async function guestConnect(){
+  const jst=$('jst');jst.textContent='Gerando resposta…';
+  try{
+    const o=await unpack($('offerIn').value);
+    if(o.k!=='offer') throw new Error('isso não é um código de convite');
+    const pc=gPC=new RTCPeerConnection(RTC_CFG);
+    pc.ondatachannel=e=>wireGuest(e.channel);
+    pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed') guestLost()};
+    await pc.setRemoteDescription({type:'offer',sdp:o.sdp});
+    await pc.setLocalDescription(await pc.createAnswer());
+    await iceDone(pc);
+    $('ansOut').value=await pack({k:'answer',s:o.s,sdp:pc.localDescription.sdp});
+    $('ansBox').classList.remove('hide');
+    jst.textContent='Mande a resposta pro anfitrião e aguarde a conexão…';
+    setTimeout(()=>{if(!gDC||gDC.readyState!=='open') jst.textContent='Ainda não conectou. Confira se vocês estão na mesma rede e tente de novo.'},40000);
+  }catch(e){jst.textContent='Erro: '+e.message}
+}
+function wireGuest(dc){
+  gDC=dc;
+  const onOpen=()=>{
+    $('jst').textContent='✅ Conectado! Aguardando o anfitrião começar o jogo…';
+    try{dc.send(JSON.stringify({t:'hello',name:myName()||'Amigo'}))}catch(e){}
+  };
+  if(dc.readyState==='open') onOpen(); else dc.onopen=onOpen;
+  dc.onmessage=e=>{
+    let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m&&m.t==='bye') return guestLost();
+    if(m&&m.t==='out') return guestOut();
+    if(m&&m.t==='react') return showReact(m.seat,m.id);
+    if(m&&m.t==='view'&&!lostConn){showScreen('game');renderView(m.v)}
+  };
+  dc.onclose=guestLost;
+}
+function guestLost(){
+  if(lostConn) return;lostConn=true;
+  if($('game').classList.contains('on')) $('msg').textContent='⚠️ Conexão com o anfitrião perdida. Toque em Sair.';
+  else $('jst').textContent='Conexão perdida. Volte e tente de novo.';
+}
+function guestOut(){
+  if(lostConn) return;lostConn=true;
+  $('msg').textContent='Sua dupla perdeu e saiu da rodada. Valeu por jogar! Toque em Sair. Para voltar, peça um novo convite.';
+  $('choose').classList.add('hide');$('next').classList.add('hide');$('wait').classList.add('hide');
+}
+$('bGen').onclick=guestConnect;
+$('aCopy').onclick=()=>copyText($('ansOut').value,$('ansOut'));
+$('aShare').onclick=()=>shareText($('ansOut').value,$('ansOut'));
+
+/* ============ TELA DO JOGO (igual para anfitrião e convidados) ============ */
+let V=null,pending=null;
+function lab(s){return 'J'+(s+1)+' · '+labBase(s)}
+function labBase(s){
+  const r=(s-V.me+4)%4;if(r===0) return 'Você';
+  const hum=V.hum[s],nm=V.names[s];
+  if(r===2) return hum?nm+' (parceiro)':'Parceiro';
+  const role=r===1?'Dir.':'Esq.';
+  return hum?nm+' ('+role+')':'Bot '+role;
+}
+function tileEl(a,b,v,dbl){
+  const t=document.createElement('div');t.className='tile '+(v?'v':'h')+(dbl?' dbl':'');
+  [a,b].forEach(n=>{const h=document.createElement('div');h.className='half';
+    for(let i=0;i<9;i++){const c=document.createElement('span');c.className='cell'+(PIPS[n].includes(i)?' p':'');h.appendChild(c)}
+    t.appendChild(h)});
+  return t;
+}
+function layout(){
+  const b=$('board');b.innerHTML='';
+  const chain=V.chain,startIdx=V.startIdx;
+  if(!chain.length) return;
+  const K=0.74,W=Math.max(196,(b.clientWidth-20)/K),items=[],GAP=1;
+  const S=chain[startIdx],cx=W/2;
+  items.push({x:cx-28,y:-14,w:56,h:28,v:false,f:S[0],s:S[1],o:S[2]});
+  // serpente: fileira horizontal, desce/sobe 2 peças em pé (galão sempre deitado), volta
+  function arm(seq,xStart,dir,sgn){
+    let x=xStart,yc=0,phase='row',vleft=0,yEdge=0;
+    seq.forEach(([near,far,o],ix)=>{
+      const dbl=near===far;
+      if(phase==='row'){
+        const nx=seq[ix+1],res=nx&&nx[0]===nx[1]?56:28;
+        const fits=dir===1?x+56+GAP+res<=W:x-56-GAP-res>=0;
+        if(fits){
+          const px=dir===1?x:x-56;
+          items.push({x:px,y:yc-14,w:56,h:28,v:false,f:dir===1?near:far,s:dir===1?far:near,o});
+          x+=dir*(56+GAP);
+          return;
+        }
+        if(dir===1) x-=GAP; else x+=GAP;   // borda da última peça da fileira
+        phase='col';vleft=2;yEdge=sgn===1?yc-14:yc+14;
+      }
+      const h=dbl?28:56;
+      const top=sgn===1?yEdge:yEdge-h;
+      let left;
+      if(dbl) left=dir===1?x:x-56; else left=dir===1?x:x-28;
+      items.push({x:left,y:top,w:dbl?56:28,h,v:!dbl,f:sgn===1?near:far,s:sgn===1?far:near,o});
+      yEdge+=sgn*(h+GAP);vleft--;
+      if(vleft===0){
+        yc=sgn===1?yEdge-GAP-14:yEdge+GAP+14;
+        dir=-dir;phase='row';
+      }
+    });
+  }
+  const R=[],L=[];
+  for(let i=startIdx+1;i<chain.length;i++)R.push([chain[i][0],chain[i][1],chain[i][2]]);
+  for(let i=startIdx-1;i>=0;i--)L.push([chain[i][1],chain[i][0],chain[i][2]]);
+  arm(R,cx+28+GAP,1,1);arm(L,cx-28-GAP,-1,-1);
+  const minX=Math.min(...items.map(i=>i.x)),maxX=Math.max(...items.map(i=>i.x+i.w)),dx=(W-(maxX-minX))/2-minX;items.forEach(i=>i.x+=dx);
+  const minY=Math.min(...items.map(i=>i.y)),maxY=Math.max(...items.map(i=>i.y+i.h));
+  const sn=document.createElement('div');sn.className='snake';
+  sn.style.cssText='position:relative;margin:0 auto;width:'+(W*K)+'px;height:'+((maxY-minY)*K)+'px';const inner=document.createElement('div');inner.style.cssText='position:absolute;left:0;top:0;width:'+W+'px;height:'+(maxY-minY)+'px;transform:scale('+K+');transform-origin:0 0';sn.appendChild(inner);
+  items.forEach(i=>{
+    const e=tileEl(i.f,i.s,i.v,i.f===i.s);
+    e.classList.add('o'+((i.o-V.me+4)%4));
+    e.style.left=i.x+'px';e.style.top=(i.y-minY)+'px';inner.appendChild(e);
+  });
+  b.appendChild(sn);
+}
+const RX=['🔥','😂','😤','👏','😎','💀','Passa a vez, perdedor!','Bora, tá demorando!','Foi sorte!','Tá na mão!','Unooo! 🔄','GG'];
+let rxLast=0;
+function showReact(seat,id){
+  if(!V||!(id>=0&&id<RX.length)) return;
+  const r=(seat-V.me+4)%4,box=$('seat'+r);if(!box) return;
+  box.querySelectorAll('.bubble').forEach(x=>x.remove());
+  const b=document.createElement('div'),txt=RX[id],emo=txt.length<=2;
+  b.className='bubble '+(r===0?'up':'dn')+(emo?' big':'');b.textContent=txt;box.appendChild(b);
+  setTimeout(()=>b.remove(),3200);
+}
+const rxAt={};
+function doReact(seat,id){
+  if(!G||!Number.isInteger(id)||id<0||id>=RX.length) return;
+  const now=Date.now();if(now-(rxAt[seat]||0)<1200) return;rxAt[seat]=now;
+  showReact(seat,id);
+  for(let q=1;q<=3;q++){const S=slots[q];
+    if(S.state==='conn'&&S.dc&&S.dc.readyState==='open'){try{S.dc.send(JSON.stringify({t:'react',seat,id}))}catch(e){}}}
+}
+function sendReact(id){
+  if(G) doReact(0,id);
+  else if(gDC&&gDC.readyState==='open') gDC.send(JSON.stringify({t:'react',id}));
+  $('rxPanel').classList.add('hide');
+}
+function botReact(seat,ids,chance){
+  if(!G||isHuman(seat)||Math.random()>chance) return;
+  setTimeout(()=>{if(G) doReact(seat,ids[Math.floor(Math.random()*ids.length)])},600+Math.random()*900);
+}
+function humanMove(t,side){
+  pending=null;$('sides').classList.add('hide');
+  if(G) onMove(0,t,side);
+  else if(gDC&&gDC.readyState==='open') gDC.send(JSON.stringify({t:'move',tile:[t[0],t[1]],side}));
+}
+function humanChoose(c){
+  if(G) onChoose(0,c);
+  else if(gDC&&gDC.readyState==='open') gDC.send(JSON.stringify({t:'choose',c}));
+}
+function overMsg(v){
+  const r=v.res,me=v.me,tt=t=>t===me%2?'sua dupla':'dupla adversária',pl=n=>n+(n===1?' ponto':' pontos');
+  let m;
+  if(r.kind==='empate') m='Jogo fechado — empate na contagem ('+r.tsums[me%2]+' × '+r.tsums[1-me%2]+'). A próxima partida vale 3 pontos.';
+  else if(r.kind==='contagem') m='Jogo fechado — contagem '+r.tsums[me%2]+' × '+r.tsums[1-me%2]+'. '+cap(tt(r.team))+' ganha '+pl(r.value)+'.';
+  else if(r.kind==='reverse') m='Unooooo!!!! Reverse, podem se levantar perdedores kkk 🔄 '+lab(r.winner)+' bateu com o galão 1×1 — '+tt(r.team)+' ganha 3 pontos.';
+  else m='Bateu'+(r.kind==='galao'?' de galão':r.kind==='laelo'?' de lá e ló':'')+'! '+lab(r.winner)+' venceu — '+tt(r.team)+' ganha '+pl(r.value)+'.';
+  if(r.tie3) m+=' (partida de desempate: valia 3)';
+  if(v.roundOver) m+=' 🏆 Fim da rodada: '+tt(v.winnerTeam)+' venceu por '+v.pts[v.winnerTeam]+' × '+v.pts[1-v.winnerTeam]+'.';
+  return m;
+}
+function renderView(v){
+  V=v;const me=v.me;
+  if(v.over||v.turn!==me||v.choose){pending=null;$('sides').classList.add('hide')}
+  $('s0').textContent=v.pts[me%2];$('s1').textContent=v.pts[1-me%2];
+  $('ttl').textContent='Partida '+v.partida+(v.tie?' · vale 3':'');
+  for(let r=1;r<=3;r++){
+    const s=(me+r)%4;
+    $('l'+r).innerHTML=esc(labBase(s))+'<small class="jn">Jogador '+(s+1)+'</small>';
+    const e=$('b'+r);e.innerHTML='';
+    if(v.peek&&!v.over){v.peek[s].forEach(t=>{const w=tileEl(t[0],t[1],true,t[0]===t[1]);w.style.zoom='.5';w.style.margin='1px';e.appendChild(w)})}
+    else for(let i=0;i<v.counts[s];i++){const d=document.createElement('div');d.className='back';e.appendChild(d)}
+  }
+  $('peekBtn').classList.toggle('hide',!v.host);$('peekBtn').style.opacity=$('peekOn').checked?1:.5;
+  $('l0').innerHTML='Você (dupla com '+esc(labBase((me+2)%4))+')<small class="jn">Jogador '+(me+1)+'</small>';
+  for(let r=0;r<4;r++) $('seat'+r).classList.toggle('on',!v.over&&!v.choose&&!v.lobby&&v.turn===(me+r)%4);
+  $('legend').innerHTML=[0,1,2,3].map(r=>'<span><i style="background:'+COLORS[r]+'"></i>'+esc(lab((me+r)%4))+'</span>').join('');
+  const fl=[];if(v.free.L) fl.push('esquerda (cima)');if(v.free.R) fl.push('direita (baixo)');
+  $('flag').textContent=fl.length?'🔓 Ponta livre: '+fl.join(' e ')+' — aceita qualquer peça':'';
+  $('flag').classList.toggle('hide',!fl.length);
+  layout();
+
+  const mine=!v.over&&!v.choose&&!v.lobby&&v.turn===me;
+  let anyOk=false;
+  const h=$('hand');h.innerHTML='';
+  v.hand.forEach(t=>{
+    const el=tileEl(t[0],t[1],true);
+    if(mine&&canPlayT(t,v.chain,v.first,v.free)){
+      anyOk=true;el.classList.add('ok');
+      el.onclick=()=>{
+        const ss=sidesT(t,v.chain,v.free),e=endsOf(v.chain);
+        if(ss.length===1||(e&&e[0]===e[1]&&!v.free.L&&!v.free.R)) return humanMove(t,ss[0]);
+        pending=t;$('sides').classList.remove('hide');
+        $('msg').textContent='Em qual ponta jogar?';
+      };
+    }
+    h.appendChild(el);
+  });
+
+  let m;
+  if(v.lobby) m='O anfitrião está montando o próximo time…';
+  else if(v.over) m=overMsg(v);
+  else if(v.choose) m=v.choose.mine?'Jogo fechado! Sua dupla escolhe como seguir:':'Jogo fechado! A dupla adversária está escolhendo como seguir…';
+  else if(v.note>=0) m=lab(v.note)+' passou';
+  else if(mine) m=pending?'Em qual ponta jogar?':(anyOk?'Sua vez — escolha uma peça':'Sem jogada — passando…');
+  else m='Vez de '+lab(v.turn)+'…';
+  if(!lostConn) $('msg').textContent=m;
+
+  if(v.choose){$('cUp').classList.toggle('hide',!v.choose.opts.includes('openL'));$('cDown').classList.toggle('hide',!v.choose.opts.includes('openR'))}
+  $('choose').classList.toggle('hide',!(v.choose&&v.choose.mine&&!v.over&&!v.lobby&&!lostConn));
+
+  const rv=$('reveal');
+  if(v.over&&v.all&&!v.lobby){
+    rv.innerHTML='';rv.classList.remove('hide');
+    if(v.res.kind==='reverse'){const c=document.createElement('div');c.className='revcard';
+      c.innerHTML='<div class="rc1">🔄</div><div class="rc2">REVERSE</div><div class="rc3">galão 1×1 · curinga · 3 pontos</div>';rv.appendChild(c)}
+    [2,1,3,0].forEach(r=>{
+      const s=(me+r)%4,row=document.createElement('div');row.className='rrow';
+      const nm=document.createElement('span');nm.className='nm';nm.textContent=lab(s);row.appendChild(nm);
+      const tl=document.createElement('div');tl.className='tl';
+      if(!v.all[s].length) tl.textContent='sem peças ✔';
+      v.all[s].forEach(t=>tl.appendChild(tileEl(t[0],t[1],true)));
+      row.appendChild(tl);
+      const pt=document.createElement('span');pt.className='pt';pt.textContent=v.res.sums[s]+' pts';row.appendChild(pt);
+      rv.appendChild(row);
+    });
+  }else rv.classList.add('hide');
+
+  const hostEnd=v.over&&v.host&&!v.lobby;
+  $('next').classList.toggle('hide',!hostEnd);
+  $('nb').textContent=v.roundOver?'Trocar o time que perdeu':'Próxima partida';
+  $('nb2').classList.toggle('hide',!v.roundOver);
+  $('bHist2').classList.toggle('hide',!v.roundOver);
+  $('wait').classList.toggle('hide',!(v.over&&!v.host&&!lostConn));
+}
+$('bl').onclick=()=>pending&&humanMove(pending,'L');
+$('br').onclick=()=>pending&&humanMove(pending,'R');
+$('cUp').onclick=()=>humanChoose('openL');
+$('cDown').onclick=()=>humanChoose('openR');
+$('cCount').onclick=()=>humanChoose('count');
+$('nb').onclick=()=>{if(!G) return;if(G.roundOver) gSwapLosers(); else gNext()};
+$('nb2').onclick=()=>{if(!G) return;resetRodada();gNewPartida()};
+window.addEventListener('resize',()=>{if(V) renderView(V)});
+
+/* avisa os outros quando a aba é fechada, para o bot assumir na hora */
+window.addEventListener('pagehide',e=>{
+  if(e.persisted) return;
+  const msg=JSON.stringify({t:'bye'});
+  try{if(gDC&&gDC.readyState==='open') gDC.send(msg)}catch(x){}
+  for(let s=1;s<=3;s++){const S=slots[s];try{if(S.dc&&S.dc.readyState==='open') S.dc.send(msg)}catch(x){}}
+});
+
+/* ============ menu ============ */
+$('peekBtn').onclick=()=>{$('peekOn').checked=!$('peekOn').checked;if(G)broadcast()};
+$('rxGrid').innerHTML=RX.map((t,i)=>'<button class="sm alt" data-rx="'+i+'">'+t+'</button>').join('');
+$('rxGrid').onclick=e=>{const b=e.target.closest('[data-rx]');if(b) sendReact(+b.dataset.rx)};
+$('rxBtn').onclick=()=>$('rxPanel').classList.toggle('hide');
+$('cheatOn').onchange=()=>{const on=$('cheatOn').checked;$('cheatRow').classList.toggle('hide',!on);$('cheatHint').classList.toggle('hide',!on)};
+$('bSolo').onclick=startGame;
+$('bHost').onclick=()=>{buildLobby();showScreen('lobby')};
+$('bJoin').onclick=()=>showScreen('join');
+$('bStart').onclick=()=>{
+  for(let s=1;s<=3;s++) if(slots[s].state!=='conn') closeSlot(s);
+  if(G&&G.lobbyMode) startNewRodada(); else startGame();
+};
+document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>location.reload());
+let leaveArm=false;
+$('bLeave').onclick=()=>{
+  if(leaveArm) return location.reload();
+  leaveArm=true;$('bLeave').textContent='Confirmar?';
+  setTimeout(()=>{leaveArm=false;$('bLeave').textContent='Sair'},3000);
+};
+</script>
+<script>
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
+}
+</script>
+</body>
+</html>
